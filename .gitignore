@@ -25,6 +25,7 @@ wheels/
 # Virtual Environment
 venv/
 env/
+senv/
 ENV/
 .env
 
