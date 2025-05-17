@@ -59,3 +59,14 @@ class BookingHistory(db.Model):
     amount = db.Column(db.Float)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     remarks = db.Column(db.String(200)) 
+
+
+class ParkingMap(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    area_id = db.Column(db.Integer, db.ForeignKey('parking_area.id'), nullable=False)
+    positions_json = db.Column(db.Text, nullable=False)  # stores JSON stringified array of positions
+    map_image = db.Column(db.String(200), nullable=False)  # path or URL to image
+    video_file = db.Column(db.String(200), nullable=False)  # path or URL to video
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    area = db.relationship('ParkingArea', backref=db.backref('maps', lazy=True))
