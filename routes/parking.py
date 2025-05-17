@@ -1,3 +1,4 @@
+import os
 from flask import Blueprint, request, jsonify
 from extensions import db
 from models import ParkingArea, ParkingSlot, BookedSlot, BookingHistory, User
@@ -277,3 +278,134 @@ def process_walk_in():
         'slotId': slot.id,
         'bookingId': booking.id
     }), 201 
+
+from werkzeug.utils import secure_filename
+from threading import Thread
+from parking_updater import background_parking_loop, initialize_parking_data
+
+# parking_bp = Blueprint('parking', __name__)
+ASSETS_DIR = os.path.join(os.path.dirname(__file__), '../assets')
+thread = Thread(target=background_parking_loop, kwargs={"id": 1})
+
+@parking_bp.route("/upload-video", methods=["POST"])
+def upload_video():
+    if 'video' not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+
+    file = request.files["video"]
+    if file.filename == '':
+        return jsonify({"error": "No file selected"}), 400
+
+    filename = secure_filename("carPark2.mp4")
+    video_path = os.path.join(ASSETS_DIR, filename)
+    file.save(video_path)
+
+    # Restart background thread with the new video
+    def run_loop():
+        # with current_app.app_context():
+        #     initialize_parking_data()
+        background_parking_loop(id=1)
+
+    thread.daemon = True
+    thread.start()
+
+    return jsonify({"message": "Video uploaded and processing started"}), 200
+
+
+import pickle
+
+@parking_bp.route('/save-positions', methods=["POST"])
+def save_positions():
+    data = request.json
+    print("DATAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",data)
+    positions = data.get("positions", [])  # [[x, y, index, width, height], ...]
+
+    try:
+        with open("./assets/CarParkPos3", "wb") as f:
+            pickle.dump(positions, f)
+            
+        return jsonify({"message": "Positions saved successfully"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@parking_bp.route('/save-map2', methods=['POST'])
+def save_map2():
+    data = request.json
+    positions = data.get('positions')
+    map_image = data.get('mapImage')
+    video_file = data.get('videoFile')
+
+    if not positions or not map_image or not video_file:
+        return jsonify({'error': 'Missing data'}), 400
+
+    # Save to DB or filesystem
+    # Maybe store in ParkingArea with a reference
+
+    return jsonify({'message': 'Map saved successfully'}), 200
+
+import os
+import json
+from flask import request, jsonify, current_app
+from werkzeug.utils import secure_filename
+from models import ParkingMap, ParkingArea
+from extensions import db
+import base64
+
+@parking_bp.route('/save-map', methods=['POST'])
+def save_map():
+    positions = request.form.get('positions')
+    area_name = request.form.get('areaName')
+    map_image = request.form.get('mapImage')
+    video_file = request.files.get('videoFile')
+    print("positions:",positions)
+    print("area_name:",area_name)
+    # print("map_image:",map_image)
+    print("video_file:",video_file)
+
+
+    if not positions or not area_name or not map_image or not video_file:
+        return jsonify({'error': 'Missing data'}), 400
+    
+    areas = ParkingArea.query.all()
+    for area in areas:
+        print("name:",area.name)
+        print("id:",area.id)
+
+
+    area = ParkingArea.query.filter_by(name=area_name).first()
+    if not area:
+        return jsonify({'error': 'Parking area not found'}), 404
+
+    # Save files
+    uploads_dir = os.path.join(current_app.root_path, 'uploads')
+    os.makedirs(uploads_dir, exist_ok=True)
+
+    map_image_filename = secure_filename(area_name)
+    video_file_filename = secure_filename(area_name)
+
+    map_image_path = os.path.join(uploads_dir, map_image_filename)
+    video_file_path = os.path.join(uploads_dir, video_file_filename)
+
+    # map_image is a base64-encoded image frame string, not a file
+
+    # Remove the data URL prefix if present
+    if map_image.startswith('data:image'):
+        map_image = map_image.split(',', 1)[1]
+
+    with open(map_image_path, "wb") as img_file:
+        img_file.write(base64.b64decode(map_image))
+    video_file.save(video_file_path)
+
+    # Store map data in DB
+    parking_map = ParkingMap(
+        area_id=area.id,
+        positions_json=positions,
+        map_image=map_image_filename,
+        video_file=video_file_filename
+    )
+
+    db.session.add(parking_map)
+    db.session.commit()
+
+    return jsonify({'message': 'Map saved successfully'}), 200
