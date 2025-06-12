@@ -48,8 +48,18 @@ def insert_dummy_data():
             # Create parking areas
             logger.debug("Creating parking areas...")
             areas = [
-                ParkingArea(name='Main Entrance', total_slots=20, description='Near the main building entrance'),
-                ParkingArea(name='Side Parking', total_slots=20, description='Next to the side entrance')
+                ParkingArea(
+                    name='Block A Parking',
+                    total_slots=30,
+                    description='Near Block A with covered parking',
+                    status='active'
+                ),
+                ParkingArea(
+                    name='Visitor Parking',
+                    total_slots=20,
+                    description='Designated visitor parking area with CCTV surveillance',
+                    status='active'
+                )
             ]
             db.session.add_all(areas)
             db.session.commit()
