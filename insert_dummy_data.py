@@ -48,9 +48,8 @@ def insert_dummy_data():
             # Create parking areas
             logger.debug("Creating parking areas...")
             areas = [
-                ParkingArea(name='Ground Floor', total_slots=10, description='Ground floor parking near main entrance'),
-                ParkingArea(name='VIP Section', total_slots=5, description='Reserved parking for VIP vehicles'),
-                ParkingArea(name='Basement Level', total_slots=15, description='Underground parking area')
+                ParkingArea(name='Main Entrance', total_slots=20, description='Near the main building entrance'),
+                ParkingArea(name='Side Parking', total_slots=20, description='Next to the side entrance')
             ]
             db.session.add_all(areas)
             db.session.commit()
@@ -94,15 +93,16 @@ def insert_dummy_data():
                 past_booking = BookingHistory(
                     user_id=user.id,
                     slot_id=slot2.id,
+                    area_id=areas[1].id,
                     start_time=current_time - timedelta(days=1),
                     end_time=current_time - timedelta(days=1) + timedelta(hours=3),
                     amount=150,
-                    status='completed'
+                    booking_status='completed'
                 )
                 db.session.add(past_booking)
             
             # Future booking
-            slot3 = ParkingSlot.query.filter_by(area_id=areas[2].id, slot_number=1).first()
+            slot3 = ParkingSlot.query.filter_by(area_id=areas[0].id, slot_number=1).first()
             if slot3:
                 future_booking = BookedSlot(
                     user_id=user.id,

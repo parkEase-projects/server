@@ -67,44 +67,59 @@ def get_available_slots():
 # Booking Routes
 @parking_bp.route('/book', methods=['POST'])
 def book_slot():
-    data = request.json
-    slot = ParkingSlot.query.get_or_404(data['slot_id'])
+    data = request.get_json()
     
-    # Validate slot availability
-    if slot.status != 'available':
-        return jsonify({'error': 'Slot is not available'}), 400
+    # Validate required fields
+    required_fields = ['slot_id', 'area_id', 'vehicle_number', 'start_time', 'end_time']
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'Missing required field: {field}'}), 400
     
-    # Check for conflicting bookings
-    start_time = datetime.fromisoformat(data['start_time'])
-    end_time = datetime.fromisoformat(data['end_time'])
-    
-    conflicting_booking = BookedSlot.query.filter(
-        BookedSlot.slot_id == slot.id,
-        BookedSlot.booking_status == 'active',
-        BookedSlot.start_time < end_time,
-        BookedSlot.end_time > start_time
-    ).first()
-    
-    if conflicting_booking:
-        return jsonify({'error': 'Slot is already booked for this time period'}), 400
-    
-    # Create booking
-    booking = BookedSlot(
-        user_id=data['user_id'],
-        slot_id=slot.id,
-        start_time=start_time,
-        end_time=end_time,
-        vehicle_number=data['vehicle_number'],
-        amount=data['amount']
-    )
-    
-    db.session.add(booking)
-    db.session.commit()
-    
-    return jsonify({
-        'message': 'Booking successful',
-        'booking_id': booking.id
-    }), 201
+    try:
+        # Check if slot is available
+        slot = ParkingSlot.query.get_or_404(data['slot_id'])
+        if slot.status != 'available':
+            return jsonify({'error': 'Slot is not available'}), 400
+            
+        # Check for conflicting bookings
+        conflicting_booking = BookedSlot.query.filter(
+            BookedSlot.slot_id == slot.id,
+            BookedSlot.booking_status == 'active',
+            BookedSlot.start_time < datetime.fromisoformat(data['end_time']),
+            BookedSlot.end_time > datetime.fromisoformat(data['start_time'])
+        ).first()
+        
+        if conflicting_booking:
+            return jsonify({'error': 'Slot is already booked for this time period'}), 400
+        
+        # Create new booking
+        booking = BookedSlot(
+            slot_id=data['slot_id'],
+            user_id=1,  # Default user for now
+            start_time=datetime.fromisoformat(data['start_time']),
+            end_time=datetime.fromisoformat(data['end_time']),
+            vehicle_number=data['vehicle_number'],
+            amount=data.get('amount', 0),
+            booking_status='active'
+        )
+        
+        # Update slot status
+        slot.status = 'booked'
+        
+        db.session.add(booking)
+        db.session.commit()
+        
+        return jsonify({
+            'id': booking.id,
+            'slot_id': booking.slot_id,
+            'start_time': booking.start_time.isoformat(),
+            'end_time': booking.end_time.isoformat(),
+            'status': booking.booking_status
+        }), 201
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
 
 @parking_bp.route('/bookings/user/<int:user_id>', methods=['GET'])
 def get_user_bookings(user_id):
