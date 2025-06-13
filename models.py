@@ -7,7 +7,10 @@ class User(db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False)
     phone_number = db.Column(db.String(20), unique=True, nullable=False)
     password_hash = db.Column(db.String(128), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default='parker')
+    role = db.Column(db.String(20), nullable=False, default='parker')  # 'admin', 'security', 'parker'
+    is_active = db.Column(db.Boolean, default=True)  # For security staff management
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    profile_image = db.Column(db.String(200))  # URL or path to profile image
     bookings = db.relationship('BookedSlot', backref='user', lazy=True)
     booking_history = db.relationship('BookingHistory', backref='user', lazy=True)
 
@@ -16,6 +19,18 @@ class User(db.Model):
 
     def check_password(self, password):
         return bcrypt.check_password_hash(self.password_hash, password)
+
+    @property
+    def is_admin(self):
+        return self.role == 'admin'
+
+    @property
+    def is_security(self):
+        return self.role == 'security'
+
+    @property
+    def is_parker(self):
+        return self.role == 'parker'
 
 class ParkingArea(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -70,3 +85,14 @@ class ParkingMap(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     area = db.relationship('ParkingArea', backref=db.backref('maps', lazy=True))
+
+class SecurityCamera(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    location = db.Column(db.String(200), nullable=False)
+    camera_url = db.Column(db.String(500), nullable=False)  # URL or path to camera stream
+    area_id = db.Column(db.Integer, db.ForeignKey('parking_area.id'), nullable=False)
+    status = db.Column(db.String(20), default='active')  # active, maintenance, offline
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    area = db.relationship('ParkingArea', backref=db.backref('cameras', lazy=True))

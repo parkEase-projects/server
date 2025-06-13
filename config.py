@@ -5,12 +5,21 @@ from pathlib import Path
 basedir = Path(__file__).parent
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'your_secret_key')
-    # MySQL configuration
-    DB_USER = os.environ.get('DB_USER', 'root')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', 'NewStrongPassword123!')
-    DB_HOST = os.environ.get('DB_HOST', 'localhost')
-    DB_NAME = os.environ.get('DB_NAME', 'park_ease')
-    
+    # SECURITY WARNING: keep the secret key used in production secret!
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    if not SECRET_KEY:
+        raise ValueError("No SECRET_KEY set in environment variables!")
+
+    # Database configuration
+    # These values should be set in your .env file
+    DB_USER = os.environ.get('MYSQL_USER')
+    DB_PASSWORD = os.environ.get('MYSQL_PASSWORD')
+    DB_HOST = os.environ.get('MYSQL_HOST')
+    DB_NAME = os.environ.get('MYSQL_DB')
+
+    # Validate required environment variables
+    if not DB_USER or not DB_PASSWORD:
+        raise ValueError("Database credentials not set in environment variables! Check your .env file.")
+
     SQLALCHEMY_DATABASE_URI = f'mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}/{DB_NAME}'
     SQLALCHEMY_TRACK_MODIFICATIONS = False 
