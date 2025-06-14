@@ -8,6 +8,8 @@ from email.mime.multipart import MIMEMultipart
 import os
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from utils.email_sender import send_welcome_email, send_password_change_email
+from utils.validation import validate_email, validate_phone
 
 load_dotenv()
 
@@ -67,6 +69,14 @@ def register():
     user.set_password(data['password'])
     db.session.add(user)
     db.session.commit()
+    
+    # Send welcome email
+    try:
+        send_welcome_email(user)
+    except Exception as e:
+        print(f"Error sending welcome email: {e}")
+        # Continue with registration even if email fails
+    
     return jsonify({'message': 'Registration successful'}), 201
 
 @auth_bp.route('/login', methods=['POST'])
@@ -107,23 +117,42 @@ def update_profile():
     user = User.query.filter_by(username=data['username']).first()
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    
+
+    # Validate email format
+    if 'email' in data:
+        email_error = validate_email(data['email'])
+        if email_error:
+            return jsonify({'error': email_error}), 400
+
+    # Validate phone number format
+    if 'phoneNumber' in data:
+        phone_error = validate_phone(data['phoneNumber'])
+        if phone_error:
+            return jsonify({'error': phone_error}), 400
+
     # Check if email is being changed and is not already taken
     if 'email' in data and data['email'] != user.email:
         if User.query.filter_by(email=data['email']).first():
             return jsonify({'error': 'Email already in use'}), 400
         user.email = data['email']
-    
+
     # Check if phone number is being changed and is not already taken
     if 'phoneNumber' in data and data['phoneNumber'] != user.phone_number:
         if User.query.filter_by(phone_number=data['phoneNumber']).first():
             return jsonify({'error': 'Phone number already in use'}), 400
         user.phone_number = data['phoneNumber']
-    
+
     # Update password if provided
     if 'password' in data and data['password']:
+        # Add password validation if needed
         user.set_password(data['password'])
-    
+        # Send password change notification
+        try:
+            send_password_change_email(user)
+        except Exception as e:
+            print(f"Error sending password change email: {e}")
+            # Continue with password update even if email fails
+
     db.session.commit()
     return jsonify({
         'message': 'Profile updated successfully',
@@ -214,5 +243,12 @@ def reset_password():
     
     user.set_password(new_password)
     db.session.commit()
+    
+    # Send password change notification
+    try:
+        send_password_change_email(user)
+    except Exception as e:
+        print(f"Error sending password change email: {e}")
+        # Continue with password reset even if email fails
     
     return jsonify({'message': 'Password reset successfully'}), 200 

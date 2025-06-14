@@ -4,6 +4,7 @@ from flask_cors import CORS
 from config import Config
 from dotenv import load_dotenv
 from threading import Thread
+from utils.email_sender import init_mail
 
 
 load_dotenv()
@@ -16,7 +17,7 @@ def create_app():
     db.init_app(app)
     bcrypt.init_app(app)
     socketio.init_app(app, cors_allowed_origins="*") 
-
+    init_mail(app)  # Initialize Flask-Mail
 
     # Register Blueprints
     from routes.auth import auth_bp
