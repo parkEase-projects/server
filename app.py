@@ -4,6 +4,7 @@ from flask_cors import CORS
 from config import Config
 from dotenv import load_dotenv
 from threading import Thread
+from flask_jwt_extended import JWTManager
 
 
 load_dotenv()
@@ -16,6 +17,7 @@ def create_app():
     db.init_app(app)
     bcrypt.init_app(app)
     socketio.init_app(app, cors_allowed_origins="*") 
+    jwt = JWTManager(app)
 
 
     # Register Blueprints
