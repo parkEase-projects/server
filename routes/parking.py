@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from extensions import db
 from models import ParkingArea, ParkingSlot, BookedSlot, BookingHistory, User
 from datetime import datetime, timedelta
+from flask_jwt_extended import jwt_required, get_jwt_identity
 
 parking_bp = Blueprint('parking', __name__)
 
@@ -22,15 +23,27 @@ def get_parking_areas():
 @parking_bp.route('/areas/<int:area_id>/slots', methods=['GET'])
 def get_area_slots(area_id):
     area = ParkingArea.query.get_or_404(area_id)
-    return jsonify([{
-        'id': slot.id,
-        'slot_number': slot.slot_number,
-        'status': slot.status,
-        'current_booking': {
-            'start_time': slot.current_booking.start_time.isoformat(),
-            'end_time': slot.current_booking.end_time.isoformat()
-        } if slot.current_booking else None
-    } for slot in area.slots]), 200
+    start_time = request.args.get('start_time')
+    end_time = request.args.get('end_time')
+
+    slots_data = []
+    for slot in area.slots:
+        status = 'available'
+        if start_time and end_time:
+            overlapping = BookedSlot.query.filter(
+                BookedSlot.slot_id == slot.id,
+                BookedSlot.booking_status == 'active',
+                BookedSlot.start_time < datetime.fromisoformat(end_time),
+                BookedSlot.end_time > datetime.fromisoformat(start_time)
+            ).first()
+            if overlapping:
+                status = 'booked'
+        slots_data.append({
+            'id': slot.id,
+            'slot_number': slot.slot_number,
+            'status': status
+        })
+    return jsonify(slots_data), 200
 
 @parking_bp.route('/slots/available', methods=['GET'])
 def get_available_slots():
@@ -66,49 +79,44 @@ def get_available_slots():
 
 # Booking Routes
 @parking_bp.route('/book', methods=['POST'])
+@jwt_required()
 def book_slot():
     data = request.get_json()
-    
-    # Validate required fields
     required_fields = ['slot_id', 'area_id', 'vehicle_number', 'start_time', 'end_time']
     for field in required_fields:
         if field not in data:
             return jsonify({'error': f'Missing required field: {field}'}), 400
-    
+
+    user_id = get_jwt_identity()  # Get user ID from JWT
+
     try:
-        # Check if slot is available
         slot = ParkingSlot.query.get_or_404(data['slot_id'])
         if slot.status != 'available':
             return jsonify({'error': 'Slot is not available'}), 400
-            
-        # Check for conflicting bookings
+
         conflicting_booking = BookedSlot.query.filter(
             BookedSlot.slot_id == slot.id,
             BookedSlot.booking_status == 'active',
             BookedSlot.start_time < datetime.fromisoformat(data['end_time']),
             BookedSlot.end_time > datetime.fromisoformat(data['start_time'])
         ).first()
-        
         if conflicting_booking:
             return jsonify({'error': 'Slot is already booked for this time period'}), 400
-        
-        # Create new booking
+
         booking = BookedSlot(
             slot_id=data['slot_id'],
-            user_id=1,  # Default user for now
+            user_id=user_id,
             start_time=datetime.fromisoformat(data['start_time']),
             end_time=datetime.fromisoformat(data['end_time']),
             vehicle_number=data['vehicle_number'],
             amount=data.get('amount', 0),
             booking_status='active'
         )
-        
-        # Update slot status
+
         slot.status = 'booked'
-        
         db.session.add(booking)
         db.session.commit()
-        
+
         return jsonify({
             'id': booking.id,
             'slot_id': booking.slot_id,
@@ -116,7 +124,7 @@ def book_slot():
             'end_time': booking.end_time.isoformat(),
             'status': booking.booking_status
         }), 201
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
