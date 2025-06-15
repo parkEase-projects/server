@@ -41,31 +41,64 @@ def send_email(subject, recipients, text_body, html_body=None):
         logging.error(f"Failed to send email: {str(e)}")
         return False
 
-def send_welcome_email(user):
-    """Send welcome email to newly registered user"""
+def send_welcome_email(user, password=None):
+    """Send welcome email to newly registered user. If password is provided, include it."""
     subject = "Welcome to ParkEase!"
-    text_body = f"""
-    Dear {user.username},
+    if password:
+        text_body = f"""
+        Dear {user.username},
 
-    Welcome to ParkEase! Your account has been successfully created.
+        Welcome to ParkEase! Your security staff account has been created.
 
-    You can now log in to your account and start using our parking services.
+        Your login credentials are:
+        Username: {user.username}
+        Password: {password}
 
-    Best regards,
-    The ParkEase Team
-    """
-    html_body = f"""
-    <html>
-        <body>
-            <h2>Welcome to ParkEase!</h2>
-            <p>Dear {user.username},</p>
-            <p>Welcome to ParkEase! Your account has been successfully created.</p>
-            <p>You can now log in to your account and start using our parking services.</p>
-            <br>
-            <p>Best regards,<br>The ParkEase Team</p>
-        </body>
-    </html>
-    """
+        Please log in and change your password as soon as possible.
+
+        Best regards,
+        The ParkEase Team
+        """
+        html_body = f"""
+        <html>
+            <body>
+                <h2>Welcome to ParkEase!</h2>
+                <p>Dear {user.username},</p>
+                <p>Your security staff account has been created.</p>
+                <p><b>Your login credentials are:</b></p>
+                <ul>
+                    <li>Username: {user.username}</li>
+                    <li>Password: {password}</li>
+                </ul>
+                <p><b>Please log in and change your password as soon as possible.</b></p>
+                <br>
+                <p>Best regards,<br>The ParkEase Team</p>
+            </body>
+        </html>
+        """
+    else:
+        text_body = f"""
+        Dear {user.username},
+
+        Welcome to ParkEase! Your account has been successfully created.
+
+        You can now log in to your account and start using our parking services.
+
+        Best regards,
+        The ParkEase Team
+        """
+        html_body = f"""
+        <html>
+            <body>
+                <h2>Welcome to ParkEase!</h2>
+                <p>Dear {user.username},</p>
+                <p>Welcome to ParkEase! Your account has been successfully created.</p>
+                <p>You can now log in to your account and start using our parking services.</p>
+                <br>
+                <p>Best regards,<br>The ParkEase Team</p>
+            </body>
+        </html>
+        """
     return send_email(subject, [user.email], text_body, html_body)
 
 def send_password_change_email(user):

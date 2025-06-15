@@ -56,7 +56,7 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
     
-    CORS(app)
+    CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True, allow_headers=["Content-Type", "Authorization", "Access-Control-Allow-Credentials", "Access-Control-Allow-Origin", "Access-Control-Allow-Headers", "Access-Control-Allow-Methods"], methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
     db.init_app(app)
     bcrypt.init_app(app)
     socketio.init_app(app, cors_allowed_origins="*") 
@@ -73,8 +73,10 @@ def create_app():
     # Register Blueprints
     from routes.auth import auth_bp
     from routes.parking import parking_bp
+    from routes.user import user_bp
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(parking_bp, url_prefix='/api/parking')
+    app.register_blueprint(user_bp, url_prefix='/api')
 
     return app
 

@@ -409,3 +409,38 @@ def save_map():
     db.session.commit()
 
     return jsonify({'message': 'Map saved successfully'}), 200
+
+@parking_bp.route('/areas/<int:area_id>', methods=['PUT'])
+def update_parking_area(area_id):
+    data = request.json
+    area = ParkingArea.query.get_or_404(area_id)
+
+    # Validate admin role (assume user_id is sent in data)
+    user = User.query.get(data.get('user_id'))
+    if not user or user.role != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+
+    area.name = data['name']
+    area.total_slots = data['total_slots']
+    area.description = data.get('description', '')
+    area.status = data.get('status', 'active')
+    db.session.commit()
+    return jsonify({
+        'id': area.id,
+        'name': area.name,
+        'total_slots': area.total_slots,
+        'description': area.description,
+        'status': area.status
+    }), 200
+
+@parking_bp.route('/areas/<int:area_id>', methods=['DELETE'])
+def delete_parking_area(area_id):
+    data = request.json or {}
+    area = ParkingArea.query.get_or_404(area_id)
+    # Validate admin role (assume user_id is sent in data)
+    user = User.query.get(data.get('user_id'))
+    if not user or user.role != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    db.session.delete(area)
+    db.session.commit()
+    return jsonify({'message': 'Parking area deleted successfully'}), 200

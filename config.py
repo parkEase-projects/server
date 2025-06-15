@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from datetime import timedelta
+from flask_cors import CORS
 
 # Get the directory containing config.py
 basedir = Path(__file__).parent
