@@ -8,6 +8,8 @@ from email.mime.multipart import MIMEMultipart
 import os
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import create_access_token
 
 load_dotenv()
 
@@ -74,9 +76,12 @@ def login():
     data = request.json
     identifier = data.get('username') or data.get('email')
     user = User.query.filter((User.username == identifier) | (User.email == identifier)).first()
+
     if user and user.check_password(data['password']):
+        token = create_access_token(identity=user.id)  # ✅ Generate token
         return jsonify({
             'message': 'Login successful',
+            'token': token,  # ✅ Include token in response
             'user': {
                 'username': user.username,
                 'email': user.email,
@@ -84,21 +89,23 @@ def login():
                 'phoneNumber': user.phone_number
             }
         }), 200
+
     return jsonify({'error': 'Invalid credentials'}), 401
 
 @auth_bp.route('/profile', methods=['GET'])
+@jwt_required()
 def get_profile():
-    data = request.json
-    user = User.query.filter_by(username=data['username']).first()
+    current_user_id = get_jwt_identity()
+    user = User.query.get(current_user_id)
+
     if user:
         return jsonify({
-            'user': {
-                'username': user.username,
-                'email': user.email,
-                'role': user.role,
-                'phoneNumber': user.phone_number
-            }
+            'username': user.username,
+            'email': user.email,
+            'role': user.role,
+            'phoneNumber': user.phone_number
         }), 200
+
     return jsonify({'error': 'User not found'}), 404
 
 @auth_bp.route('/profile/update', methods=['PUT'])
